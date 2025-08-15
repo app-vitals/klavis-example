@@ -1,0 +1,18 @@
+[project]
+name = "klavis-example"
+version = "0.1.0"
+description = "Interactive GitHub CLI with AI assistance powered by Klavis"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "prompt-toolkit>=3.0.51",
+    "rich>=14.1.0",
+]
+
+[project.scripts]
+github-cli = "src.cli:main"
+
+[dependency-groups]
+dev = [
+    "ruff>=0.12.9",
+]
