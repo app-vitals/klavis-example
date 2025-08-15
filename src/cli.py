@@ -20,10 +20,16 @@ from .config import Config
 console = Console()
 
 
-def print_welcome():
+def print_welcome(tools_available: bool = False, tool_count: int = 0):
     """Display welcome message with rich formatting."""
     welcome_text = Text("GitHub Assistant CLI", style="bold blue")
-    subtitle = Text("Phase 2: AI-Powered - Ask me about GitHub!", style="dim")
+
+    if tools_available:
+        subtitle = Text(
+            f"Phase 3: GitHub Tools - {tool_count} tools available!", style="dim green"
+        )
+    else:
+        subtitle = Text("Phase 2: AI-Powered - Ask me about GitHub!", style="dim")
 
     panel = Panel.fit(
         Text.from_markup(f"{welcome_text}\n{subtitle}"),
@@ -31,14 +37,6 @@ def print_welcome():
         padding=(1, 2),
     )
     console.print(panel)
-    console.print()
-
-
-def print_ai_response(message: str):
-    """Print AI response with rich formatting."""
-    # Use markdown rendering for better formatting
-    console.print(Text("Assistant:", style="bold green"))
-    console.print(Markdown(message))
     console.print()
 
 
@@ -88,7 +86,9 @@ def main():
         console.print(f"[red]Error initializing OpenAI agent: {e}[/red]")
         sys.exit(1)
 
-    print_welcome()
+    print_welcome(
+        tools_available=bool(agent.github_tools), tool_count=len(agent.github_tools)
+    )
 
     # Create prompt session with history
     session = PromptSession(history=InMemoryHistory())

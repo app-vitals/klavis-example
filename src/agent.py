@@ -1,11 +1,12 @@
-"""OpenAI agent for handling conversations."""
+"""OpenAI agent for handling conversations with GitHub tools."""
 
-from typing import List, Iterator
+from typing import List, Iterator, Optional
 
 from openai import OpenAI
 from openai.types.chat import ChatCompletionMessageParam
 
 from .config import Config
+from .tools import KlavisTools
 
 
 class Agent:
@@ -16,17 +17,29 @@ class Agent:
         self.config = config
         self.client = OpenAI(api_key=config.openai_api_key)
         self.messages: List[ChatCompletionMessageParam] = []
+        self.tools: Optional[KlavisTools] = None
+        self.github_tools = []
+
+        # Initialize GitHub tools if Klavis is configured
+        if config.klavis_api_key:
+            self.tools = KlavisTools(config)
+            self.github_tools = self.tools.discover_tools()
+
         self._init_system_prompt()
 
     def _init_system_prompt(self):
         """Initialize the system prompt for GitHub assistant."""
-        system_prompt = """You are a helpful GitHub assistant. You help users understand and manage their GitHub accounts.
-        
-In Phase 2, you can answer general questions about GitHub and provide guidance.
-In Phase 3, you'll have access to real GitHub data through tools.
+        if self.github_tools:
+            system_prompt = f"""You are a helpful GitHub assistant with access to {len(self.github_tools)} GitHub API tools.
+You can help users understand and manage their GitHub accounts using real data.
 
-Be concise, friendly, and helpful. When you don't have access to real data yet, 
-you can still provide general advice and explain GitHub concepts."""
+When a user asks about their GitHub account, repositories, issues, or pull requests, 
+use the available tools to get current information. Be concise, friendly, and helpful."""
+        else:
+            system_prompt = """You are a helpful GitHub assistant. You help users understand and manage their GitHub accounts.
+            
+You can answer general questions about GitHub and provide guidance.
+Be concise, friendly, and helpful."""
 
         self.messages.append({"role": "system", "content": system_prompt})
 
@@ -57,9 +70,15 @@ you can still provide general advice and explain GitHub concepts."""
         """Get a streaming response from the agent."""
         self.add_user_message(user_input)
 
+        # Prepare tools for OpenAI if available
+        tools_param = None
+        if self.github_tools and self.tools:
+            tools_param = self.tools.get_tools_for_openai()
+
         stream = self.client.chat.completions.create(
             model=self.config.openai_model,
             messages=self.messages,
+            tools=tools_param,
             temperature=0.7,
             stream=True,
         )
