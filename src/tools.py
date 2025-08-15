@@ -165,3 +165,18 @@ class KlavisTools:
     def get_tools_for_openai(self) -> List[Dict[str, Any]]:
         """Get tools formatted for OpenAI function calling."""
         return self.tools
+
+    def execute_tool(self, tool_name: str, tool_args: Dict[str, Any]) -> str:
+        """Execute a tool via Klavis MCP server."""
+        if not self.klavis_client or not self.server_url:
+            return "Error: Klavis client or server not available"
+
+        try:
+            result = self.klavis_client.mcp_server.call_tools(
+                server_url=self.server_url, tool_name=tool_name, tool_args=tool_args
+            )
+
+            return str(result)
+
+        except Exception as e:
+            return f"Tool execution failed: {str(e)}"

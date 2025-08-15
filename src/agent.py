@@ -67,7 +67,7 @@ Be concise, friendly, and helpful."""
         return assistant_message
 
     def get_streaming_response(self, user_input: str) -> Iterator[str]:
-        """Get a streaming response from the agent."""
+        """Get a streaming response from the agent with tool execution."""
         self.add_user_message(user_input)
 
         # Prepare tools for OpenAI if available
@@ -75,23 +75,76 @@ Be concise, friendly, and helpful."""
         if self.github_tools and self.tools:
             tools_param = self.tools.get_tools_for_openai()
 
-        stream = self.client.chat.completions.create(
+        # Use non-streaming for tool calls, streaming for final response
+        response = self.client.chat.completions.create(
             model=self.config.openai_model,
             messages=self.messages,
             tools=tools_param,
             temperature=0.7,
-            stream=True,
         )
 
-        full_response = ""
-        for chunk in stream:
-            if chunk.choices[0].delta.content:
-                content = chunk.choices[0].delta.content
-                full_response += content
-                yield content
+        message = response.choices[0].message
 
-        # Add the complete response to history
-        self.add_assistant_message(full_response)
+        # Check if there are tool calls
+        if message.tool_calls:
+            # Add the assistant message with tool calls
+            self.messages.append(
+                {
+                    "role": "assistant",
+                    "content": message.content,
+                    "tool_calls": [
+                        {
+                            "id": tc.id,
+                            "type": tc.type,
+                            "function": {
+                                "name": tc.function.name,
+                                "arguments": tc.function.arguments,
+                            },
+                        }
+                        for tc in message.tool_calls
+                    ],
+                }
+            )
+
+            # Execute each tool call
+            for tool_call in message.tool_calls:
+                yield f"🔧 Calling {tool_call.function.name}...\n"
+
+                import json
+
+                tool_args = json.loads(tool_call.function.arguments)
+                result = self.tools.execute_tool(tool_call.function.name, tool_args)
+
+                # Add tool result to messages
+                self.messages.append(
+                    {"role": "tool", "content": result, "tool_call_id": tool_call.id}
+                )
+
+            # Get final response after tool execution
+            final_response = self.client.chat.completions.create(
+                model=self.config.openai_model,
+                messages=self.messages,
+                temperature=0.7,
+                stream=True,
+            )
+
+            full_response = ""
+            for chunk in final_response:
+                if chunk.choices[0].delta.content:
+                    content = chunk.choices[0].delta.content
+                    full_response += content
+                    yield content
+
+            # Add the final response to history
+            self.add_assistant_message(full_response)
+        else:
+            # No tool calls, just return the response
+            if message.content:
+                for char in message.content:
+                    yield char
+                self.add_assistant_message(message.content)
+            else:
+                yield "I don't have a response to that."
 
     def clear_history(self):
         """Clear conversation history except system prompt."""
