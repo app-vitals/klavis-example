@@ -5,7 +5,11 @@ description = "Interactive GitHub CLI with AI assistance powered by Klavis"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
+    "klavis>=1.6.1",
+    "openai>=1.99.9",
     "prompt-toolkit>=3.0.51",
+    "pydantic>=2.11.7",
+    "python-dotenv>=1.1.1",
     "rich>=14.1.0",
 ]
 

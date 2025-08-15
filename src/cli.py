@@ -1,15 +1,21 @@
 #!/usr/bin/env python3
 """
-Basic CLI with echo functionality using prompt_toolkit and rich.
-Phase 1: Foundation - Simple interactive CLI that echoes user input.
+GitHub Assistant CLI with AI-powered responses.
+Phase 2: OpenAI Integration - Interactive CLI with AI assistant.
 """
+
+import sys
 
 from prompt_toolkit import PromptSession
 from prompt_toolkit.formatted_text import HTML
 from prompt_toolkit.history import InMemoryHistory
 from rich.console import Console
+from rich.markdown import Markdown
 from rich.panel import Panel
 from rich.text import Text
+
+from .agent import Agent
+from .config import Config
 
 console = Console()
 
@@ -17,7 +23,7 @@ console = Console()
 def print_welcome():
     """Display welcome message with rich formatting."""
     welcome_text = Text("GitHub Assistant CLI", style="bold blue")
-    subtitle = Text("Phase 1: Echo Mode - Type 'quit' or 'exit' to leave", style="dim")
+    subtitle = Text("Phase 2: AI-Powered - Ask me about GitHub!", style="dim")
 
     panel = Panel.fit(
         Text.from_markup(f"{welcome_text}\n{subtitle}"),
@@ -28,11 +34,11 @@ def print_welcome():
     console.print()
 
 
-def print_response(message: str):
-    """Print echo response with rich formatting."""
-    response_text = Text("Echo: ", style="bold green")
-    response_text.append(message, style="white")
-    console.print(response_text)
+def print_ai_response(message: str):
+    """Print AI response with rich formatting."""
+    # Use markdown rendering for better formatting
+    console.print(Text("Assistant:", style="bold green"))
+    console.print(Markdown(message))
     console.print()
 
 
@@ -45,8 +51,43 @@ def print_goodbye():
     console.print(Panel.fit(goodbye_text, border_style="yellow"))
 
 
+def print_streaming_response(agent: Agent, user_input: str):
+    """Print streaming AI response."""
+    console.print(Text("Assistant:", style="bold green"))
+
+    # Collect the full response for markdown rendering
+    full_response = ""
+    with console.status("[dim]Thinking...[/dim]", spinner="dots"):
+        for chunk in agent.get_streaming_response(user_input):
+            full_response += chunk
+
+    # Render the complete response as markdown
+    console.print(Markdown(full_response))
+    console.print()
+
+
 def main():
-    """Main CLI loop with echo functionality."""
+    """Main CLI loop with AI functionality."""
+    # Load configuration
+    try:
+        config = Config.from_env()
+        if not config.openai_api_key:
+            console.print(
+                "[red]Error: OPENAI_API_KEY not found in environment variables.[/red]"
+            )
+            console.print("Please create a .env file with your OpenAI API key.")
+            sys.exit(1)
+    except Exception as e:
+        console.print(f"[red]Error loading configuration: {e}[/red]")
+        sys.exit(1)
+
+    # Initialize agent
+    try:
+        agent = Agent(config)
+    except Exception as e:
+        console.print(f"[red]Error initializing OpenAI agent: {e}[/red]")
+        sys.exit(1)
+
     print_welcome()
 
     # Create prompt session with history
@@ -56,7 +97,7 @@ def main():
         try:
             # Get user input with styled prompt
             user_input = session.prompt(
-                HTML("<ansigreen>You</ansigreen> <ansigray>:</ansigray> "),
+                HTML("<ansigreen>You</ansigreen> <ansigray>›</ansigray> "),
                 multiline=False,
             )
 
@@ -69,8 +110,17 @@ def main():
             if not user_input.strip():
                 continue
 
-            # Echo the input back with formatting
-            print_response(user_input)
+            # Handle special commands
+            if user_input.lower() == "clear":
+                agent.clear_history()
+                console.print("[dim]Conversation history cleared.[/dim]\n")
+                continue
+
+            # Get AI response with streaming
+            try:
+                print_streaming_response(agent, user_input)
+            except Exception as e:
+                console.print(f"[red]Error getting AI response: {e}[/red]\n")
 
         except KeyboardInterrupt:
             # Handle Ctrl+C gracefully
