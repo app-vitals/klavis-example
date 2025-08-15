@@ -90,6 +90,16 @@ def main():
         tools_available=bool(agent.github_tools), tool_count=len(agent.github_tools)
     )
 
+    # Check GitHub authentication status
+    if agent.tools and agent.github_tools:
+        auth_status = agent.tools.check_authentication()
+        if auth_status:
+            console.print("[green]✓ GitHub authentication active[/green]")
+        else:
+            console.print("[yellow]⚠ GitHub authentication may be needed[/yellow]")
+            console.print("[dim]Complete the OAuth flow to use GitHub tools[/dim]")
+        console.print()
+
     # Create prompt session with history
     session = PromptSession(history=InMemoryHistory())
 

@@ -16,9 +16,6 @@ class Config(BaseModel):
 
     # Klavis settings (for Phase 3)
     klavis_api_key: Optional[str] = Field(default=None, description="Klavis API key")
-    klavis_github_server_url: Optional[str] = Field(
-        default=None, description="Klavis GitHub server URL"
-    )
 
     @classmethod
     def from_env(cls) -> "Config":
@@ -29,5 +26,4 @@ class Config(BaseModel):
             openai_api_key=os.getenv("OPENAI_API_KEY", ""),
             openai_model=os.getenv("OPENAI_MODEL", "gpt-4o-mini"),
             klavis_api_key=os.getenv("KLAVIS_API_KEY"),
-            klavis_github_server_url=os.getenv("KLAVIS_GITHUB_SERVER_URL"),
         )
